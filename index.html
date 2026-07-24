@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>交互式 HTML 邮件富文本生成工具</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f3f4f6;
+      color: #333;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 左侧控制面板 */
+    .editor-panel {
+      width: 460px;
+      background: #ffffff;
+      border-right: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+      z-index: 10;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      background: #2b7a78;
+      color: white;
+    }
+
+    .panel-header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+
+    .panel-content {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+
+    .form-group input[type="text"] {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    /* 本地图片上传样式 */
+    .file-input-wrapper {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .file-btn {
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .file-btn:hover { background: #e5e7eb; }
+
+    /* 富文本编辑器控件样式 */
+    .wysiwyg-toolbar {
+      background: #f8fafc;
+      border: 1px solid #d1d5db;
+      border-bottom: none;
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .wysiwyg-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: bold;
+      color: #475569;
+    }
+    .wysiwyg-btn:hover { background: #e2e8f0; }
+
+    .wysiwyg-editor {
+      min-height: 120px;
+      border: 1px solid #d1d5db;
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+      background: #ffffff;
+      outline: none;
+      overflow-y: auto;
+    }
+    .wysiwyg-editor img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      margin: 8px 0;
+    }
+
+    .btn-action {
+      background: #3aafb4;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: background-color 0.2s;
+      margin-top: 10px;
+    }
+    .btn-action:hover { background: #2b7a78; }
+
+    /* 右侧预览面板 */
+    .preview-panel {
+      flex: 1;
+      background: #e5e7eb;
+      padding: 30px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .preview-title {
+      font-size: 14px;
+      color: #6b7280;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .email-container {
+      width: 100%;
+      max-width: 600px;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+      margin-bottom: 40px;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="editor-panel">
+    <div class="panel-header">
+      <h2>邮件可视化富文本生成器</h2>
+    </div>
+    <div class="panel-content">
+      
+      <div class="form-group">
+        <label>顶部 Banner 图片（支持上传本地图片或输入URL）</label>
+        <div class="file-input-wrapper">
+          <input type="text" id="inputBannerUrl" placeholder="图片 URL 地址" oninput="updateTemplate()">
+          <label class="file-btn">
+            📁 本地上传
+            <input type="file" accept="image/*" style="display:none" onchange="handleBannerUpload(event)">
+          </label>
+        </div>
+      </div>
+
+      <hr>
+
+      <div class="form-group">
+        <label>邮件主标题</label>
+        <input type="text" id="inputMainTitle" value="Mio Connect Version Update" oninput="updateTemplate()">
+      </div>
+
+      <div class="form-group">
+        <label>版本信息副标题</label>
+        <input type="text" id="inputSubTitle" value="Version 2.0.5 is now live!" oninput="updateTemplate()">
+      </div>
+
+      <hr>
+
+      <div class="form-group">
+        <label>【What's Improved】区域（支持富文本/插入本地图片）</label>
+        <div class="wysiwyg-toolbar">
+          <button class="wysiwyg-btn" onclick="execCmd('editorImp', 'bold')">B</button>
+          <button class="wysiwyg-btn" onclick="execCmd('editorImp', 'italic')"><i>I</i></button>
+          <button class="wysiwyg-btn" onclick="execCmd('editorImp', 'underline')"><u>U</u></button>
+          <button class="wysiwyg-btn" onclick="changeColor('editorImp')">🎨 颜色</button>
+          <label class="wysiwyg-btn">
+            🖼️ 插入本地图片
+            <input type="file" accept="image/*" style="display:none" onchange="insertLocalImage(event, 'editorImp')">
+          </label>
+        </div>
+        <div class="wysiwyg-editor" id="editorImp" contenteditable="true" oninput="updateTemplate()">
+          <p style="font-weight: bold; color: #1f2937; margin: 0 0 6px 0;">1. Customer Admin Start Page Setting</p>
+          <p style="color: #4b5563; margin: 0 0 10px 0;">Customer administrators can now configure a personalized default Start Page upon logging into the platform. This allows admins to immediately land on their most frequently accessed view&mdash;such as Dashboard or Device List&mdash;saving time and streamlining daily operations.</p>
+        </div>
+      </div>
+
+      <hr>
+
+      <div class="form-group">
+        <label>【What's Fixed】区域（支持富文本/插入本地图片）</label>
+        <div class="wysiwyg-toolbar">
+          <button class="wysiwyg-btn" onclick="execCmd('editorFix', 'bold')">B</button>
+          <button class="wysiwyg-btn" onclick="execCmd('editorFix', 'italic')"><i>I</i></button>
+          <button class="wysiwyg-btn" onclick="execCmd('editorFix', 'underline')"><u>U</u></button>
+          <button class="wysiwyg-btn" onclick="changeColor('editorFix')">🎨 颜色</button>
+          <label class="wysiwyg-btn">
+            🖼️ 插入本地图片
+            <input type="file" accept="image/*" style="display:none" onchange="insertLocalImage(event, 'editorFix')">
+          </label>
+        </div>
+        <div class="wysiwyg-editor" id="editorFix" contenteditable="true" oninput="updateTemplate()">
+          <p style="font-weight: bold; color: #1f2937; margin: 0 0 6px 0;">1. Batch Search Interaction Optimization (SN, IMEI, ICCID)</p>
+          <p style="color: #4b5563; margin: 0 0 14px 0;">Optimized the user interaction flow when searching multiple identifiers simultaneously. The batch lookup interface is now faster and handles large query lists seamlessly.</p>
+          <p style="font-weight: bold; color: #1f2937; margin: 0 0 6px 0;">2. Enhanced Data Description on Dashboard Map Module</p>
+          <p style="color: #4b5563; margin: 0 0 10px 0;">Updated the map visualization module on the main dashboard to include explicit data clarity notices for incomplete geolocation sets.</p>
+        </div>
+      </div>
+
+      <hr>
+
+      <div class="form-group">
+        <label>CTA 按钮文案</label>
+        <input type="text" id="inputBtnText" value="Go to Console &#8594;" oninput="updateTemplate()">
+      </div>
+
+      <div class="form-group">
+        <label>CTA 跳转链接</label>
+        <input type="text" id="inputBtnLink" value="https://example.com" oninput="updateTemplate()">
+      </div>
+
+      <div class="form-group">
+        <label>落款名称</label>
+        <input type="text" id="inputTeamName" value="Mio Connect Product Team" oninput="updateTemplate()">
+      </div>
+
+      <div class="form-group">
+        <label>底部版权/地址信息</label>
+        <input type="text" id="inputFooterInfo" value="MioConnect Inc. | 123 Innovation Drive, Suite 400, San Jose, CA 95134, USA" oninput="updateTemplate()">
+      </div>
+
+      <button class="btn-action" onclick="copyHTMLCode()">📋 复制无乱码完整邮件 HTML 代码</button>
+
+    </div>
+  </div>
+
+  <div class="preview-panel">
+    <div class="preview-title">实时渲染预览 (600px 宽度)</div>
+    <div class="email-container" id="previewArea">
+      </div>
+  </div>
+
+  <script>
+    const DEFAULT_BANNER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='180' viewBox='0 0 600 180'><rect width='600' height='180' fill='%232b7a78'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='24' fill='%23ffffff'>Mio Connect Header Banner</text></svg>";
+
+    function handleBannerUpload(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          document.getElementById('inputBannerUrl').value = evt.target.result;
+          updateTemplate();
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function execCmd(editorId, command) {
+      document.getElementById(editorId).focus();
+      document.execCommand(command, false, null);
+      updateTemplate();
+    }
+
+    function changeColor(editorId) {
+      const color = prompt("请输入十六进制颜色值 (例如 #2b7a78 或 #ff0000):", "#2b7a78");
+      if (color) {
+        document.getElementById(editorId).focus();
+        document.execCommand('foreColor', false, color);
+        updateTemplate();
+      }
+    }
+
+    function insertLocalImage(e, editorId) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          const editor = document.getElementById(editorId);
+          editor.focus();
+          const imgHtml = `<img src="${evt.target.result}" style="max-width:100%; height:auto; display:block; margin:12px 0; border-radius:4px;" />`;
+          document.execCommand('insertHTML', false, imgHtml);
+          updateTemplate();
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    // 自动清洗可能导致编码乱码的特殊字符
+    function sanitizeText(str) {
+      return str
+        .replace(/’/g, "'")
+        .replace(/‘/g, "'")
+        .replace(/”/g, '"')
+        .replace(/“/g, '"')
+        .replace(/—/g, '&mdash;')
+        .replace(/→/g, '&#8594;');
+    }
+
+    function getFullExportHTML(bodyContent) {
+      // 包含完整的 HTML 头与 UTF-8 字符集标记
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notification Email</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f3f4f6;">
+  ${bodyContent}
+</body>
+</html>`;
+    }
+
+    function updateTemplate() {
+      let bannerUrl = document.getElementById('inputBannerUrl').value.trim();
+      if (!bannerUrl) {
+        bannerUrl = DEFAULT_BANNER;
+      }
+
+      const mainTitle = sanitizeText(document.getElementById('inputMainTitle').value);
+      const subTitle = sanitizeText(document.getElementById('inputSubTitle').value);
+      
+      const impHTML = sanitizeText(document.getElementById('editorImp').innerHTML);
+      const fixHTML = sanitizeText(document.getElementById('editorFix').innerHTML);
+
+      const btnText = sanitizeText(document.getElementById('inputBtnText').value);
+      const btnLink = document.getElementById('inputBtnLink').value;
+      const teamName = sanitizeText(document.getElementById('inputTeamName').value);
+      const footerInfo = sanitizeText(document.getElementById('inputFooterInfo').value);
+
+      const emailBodyHTML = `
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #333333; max-width: 600px; margin: 0 auto; border-collapse: collapse;">
+  <tr>
+    <td align="center" style="padding: 0;">
+      <img src="${bannerUrl}" alt="Mio Connect Banner" width="600" style="width: 100%; max-width: 600px; height: auto; display: block; border: 0;" />
+    </td>
+  </tr>
+
+  <tr>
+    <td style="padding: 30px 40px 20px 40px;">
+      <h1 style="color: #2b7a78; font-size: 24px; font-weight: bold; text-align: center; margin: 0 0 16px 0;">
+        ${mainTitle}
+      </h1>
+      
+      <p style="font-size: 15px; font-weight: bold; color: #111827; margin: 0 0 25px 0;">
+        ${subTitle}
+      </p>
+
+      <div style="margin-bottom: 25px;">
+        <p style="font-size: 15px; font-weight: bold; color: #2b7a78; margin: 0 0 10px 0;">
+          What's Improved
+        </p>
+        <div style="font-size: 13px; line-height: 1.6; color: #4b5563;">
+          ${impHTML}
+        </div>
+      </div>
+
+      <div style="margin-bottom: 30px;">
+        <p style="font-size: 15px; font-weight: bold; color: #2b7a78; margin: 0 0 10px 0;">
+          What's Fixed
+        </p>
+        <div style="font-size: 13px; line-height: 1.6; color: #4b5563;">
+          ${fixHTML}
+        </div>
+      </div>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+          <td align="center" style="padding: 10px 0 25px 0;">
+            <a href="${btnLink}" target="_blank" style="background-color: #26b1b6; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: bold; padding: 12px 32px; border-radius: 4px; display: inline-block;">
+              ${btnText}
+            </a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <tr>
+    <td style="background-color: #edf2f7; padding: 25px 30px; text-align: center;">
+      <p style="font-size: 14px; font-weight: bold; color: #111827; margin: 0 0 8px 0;">
+        ${teamName}
+      </p>
+      <p style="font-size: 12px; color: #6b7280; margin: 0 0 12px 0;">
+        We look forward to these new features bringing you a better experience.
+      </p>
+      <p style="font-size: 11px; color: #9ca3af; margin: 0;">
+        ${footerInfo}
+      </p>
+    </td>
+  </tr>
+</table>`;
+
+      // 实时渲染至预览区
+      document.getElementById('previewArea').innerHTML = emailBodyHTML;
+      // 存储完整带有 Meta 头的代码用于导出
+      window.latestFullExportHTML = getFullExportHTML(emailBodyHTML);
+    }
+
+    // 复制完整带 Header 的防乱码代码
+    function copyHTMLCode() {
+      const emailHTML = window.latestFullExportHTML || document.getElementById('previewArea').innerHTML;
+      navigator.clipboard.writeText(emailHTML.trim()).then(() => {
+        alert("已成功复制防乱码 HTML 代码！可直接粘贴至邮件系统使用。");
+      }).catch(err => {
+        console.error('复制失败: ', err);
+      });
+    }
+
+    window.onload = updateTemplate;
+  </script>
+</body>
+</html>
